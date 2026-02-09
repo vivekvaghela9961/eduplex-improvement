@@ -66,7 +66,7 @@ function AppSidebar() {
         <SidebarContent>
             <SidebarGroup>
                 <AddNewCourseDialog>
-                    <Button>Create New Course</Button>
+                    <Button className={'rounded-4xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 ring-1 ring-white/10 transition-all duration-300 hover:ring-pink-400/60 hover:ring-2'}>Create New Course</Button>
                 </AddNewCourseDialog>
             </SidebarGroup>
 

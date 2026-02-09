@@ -10,6 +10,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
+import { v4 as uuidv4 } from 'uuid';
 import {
   Select,
   SelectContent,
@@ -19,10 +20,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Button } from '@/components/ui/button'
-import { Sparkles } from 'lucide-react'
+import { Loader2Icon, Sparkles } from 'lucide-react'
+import axios from 'axios'
+
 
 function AddNewCourseDialog({ children}) {
-
+    const [loading, setLoading] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
         description: '',
@@ -40,8 +43,23 @@ function AddNewCourseDialog({ children}) {
         console.log(formData);
     }
 
-    const onGenerate=()=>{
+    const onGenerate= async()=>{
         console.log(formData);
+        const courseId = uuidv4(); 
+        try{
+        setLoading(true);
+        const result = await axios.post('/api/generate-course-layout',{
+            ...formData,
+            courseId:courseId
+
+        });
+        console.log(result.data);  
+        setLoading(false) 
+        }
+        catch(e){
+            setLoading(false);
+            console.log(e);
+        }
     }
 
     return (
@@ -88,7 +106,7 @@ function AddNewCourseDialog({ children}) {
                             <Input placeholder='Category (Seperated by Comma)' onChange={(event)=>onHandleInputChange('category', event?.target.value)} />
                         </div>
                         <div className='mt-5'>
-                            <Button className={'w-full rounded-xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 ring-1 ring-white/10 transition-all duration-300 hover:ring-pink-400/60 hover:ring-2'} onClick={onGenerate}> <Sparkles /> Generate Course</Button>
+                            <Button className={'w-full rounded-xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 ring-1 ring-white/10 transition-all duration-300 hover:ring-pink-400/60 hover:ring-2'} onClick={onGenerate} disabled={loading}> {loading?<Loader2Icon className='animate-spin'/> : <Sparkles />} Generate Course </Button>
                         </div>
                     </div>
                 </DialogDescription>
