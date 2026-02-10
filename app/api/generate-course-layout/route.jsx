@@ -2,6 +2,7 @@ import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
 import { currentUser } from '@clerk/nextjs/server';
 import { GoogleGenAI } from '@google/genai';
+import axios from 'axios';
 import { NextResponse } from 'next/server';
 
 
@@ -17,6 +18,7 @@ Schema:
         "level": "string",
         "includeVideo": "boolean",
         "noOfChapters": "number",
+        "bannerImagePrompt": "string"
         "chapters": [
             {
             "chapterName": "string",
@@ -74,15 +76,40 @@ export async function POST(req) {
     const RawResp = response?.candidates[0]?.content?.parts[0]?.text
     const RawJson = RawResp.replace('```json', '').replace('```', '');
     const JSONResp = JSON.parse(RawJson);
+    const ImagePrompt = JSONResp.course?.bannerImagePrompt;
+
+    // generate Image for Course Banner
+    const bannerImageUrl = await GenerateImage(ImagePrompt);
 
     // Save to Database
     const result = await db.insert(coursesTable).values({
         ...formData,
         courseJson: JSONResp,
         userEmail: user?.primaryEmailAddress?.emailAddress,
-        cid: courseId
+        cid: courseId,
+        bannerImageUrl: bannerImageUrl
     })
 
     return NextResponse.json({ courseId: courseId });
 }
 
+
+const GenerateImage=async(imagePrompt)=>{
+    const BASE_URL='https://aigurulab.tech'; // change BASE URL
+const result = await axios.post(BASE_URL+'/api/generate-image',
+        {
+            width: 1024,
+            height: 1024,
+            input: imagePrompt,
+            model: 'flux',//'flux'
+            aspectRatio:"16:9"//Applicable to Flux model only
+        },
+        {
+            headers: {
+                'x-api-key': process?.env?.AI_GURU_LAB_API, // Your API Key
+                'Content-Type': 'application/json', // Content Type
+            },
+        })
+console.log(result.data.image) //Output Result: Base 64 Image
+return result.data.image;
+}

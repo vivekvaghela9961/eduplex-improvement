@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Loader2Icon, Sparkles } from 'lucide-react'
 import axios from 'axios'
+import { useRouter } from 'next/navigation'
 
 
 function AddNewCourseDialog({ children}) {
@@ -34,6 +35,8 @@ function AddNewCourseDialog({ children}) {
         level: '',
         category: ''
     });
+
+    const router = useRouter();
 
     const onHandleInputChange = (field, value) => {
         setFormData(prev=>({
@@ -55,6 +58,7 @@ function AddNewCourseDialog({ children}) {
         });
         console.log(result.data);  
         setLoading(false) 
+        router.push('/workspace/edit-course/' + result.data?.courseId);
         }
         catch(e){
             setLoading(false);
