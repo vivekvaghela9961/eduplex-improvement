@@ -76,6 +76,7 @@ export async function POST(req) {
     const RawResp = response?.candidates[0]?.content?.parts[0]?.text
     const RawJson = RawResp.replace('```json', '').replace('```', '');
     const JSONResp = JSON.parse(RawJson);
+    
     const ImagePrompt = JSONResp.course?.bannerImagePrompt;
 
     // generate Image for Course Banner
