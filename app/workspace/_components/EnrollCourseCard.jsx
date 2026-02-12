@@ -27,7 +27,7 @@ function EnrollCourseCard({ course, enrollCourse }) {
                     <h2 className='flex justify-between text-sm text-primary font-medium '>Progress <span>{CalculatePerProgress()}%</span></h2>
                     <Progress value={CalculatePerProgress()} className={'mt-1'} />
 
-                    <Link href={`/workspace/course/`+course?.cid}>
+                    <Link href={`/workspace/view-course/`+course?.cid}>
                         <Button size='sm' className=' w-full mt-3 bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 text-white ring-1 ring-white/10 transition-all duration-300 hover:ring-purple-400/60 hover:shadow-xl'><PlayCircle/> Continue Learning </Button>
                     </Link>
                 </div>

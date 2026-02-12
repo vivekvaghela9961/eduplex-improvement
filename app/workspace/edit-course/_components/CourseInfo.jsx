@@ -1,12 +1,13 @@
 import { Button } from '@/components/ui/button';
 import axios from 'axios';
-import { Book, Clock, Loader2Icon, Settings, TrendingUp } from 'lucide-react';
+import { Book, Clock, Loader2Icon, Play, PlayCircle, Settings, TrendingUp } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react'
 import { toast } from 'sonner';
 
-function CourseInfo({ course }) {
+function CourseInfo({ course, viewCourse }) {
     const courseLayout = course?.courseJson?.course;
     const [loading, setLoading] = useState(false);
     const router = useRouter()
@@ -26,7 +27,7 @@ function CourseInfo({ course }) {
         catch (e) {
             console.log(e);
             setLoading(false);
-            toast.error('Failed to generate course content. Please try again.') 
+            toast.error('Failed to generate course content. Please try again.')
         }
 
     }
@@ -60,7 +61,14 @@ function CourseInfo({ course }) {
                         </section>
                     </div>
                 </div>
-                <Button className={'relative rounded-xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_20px_60px_rgba(168,85,247,0.55)]'} onClick={GenerateCourseContent} disabled={loading}> {loading ? <Loader2Icon className='animate-spin' /> : <Settings />}  Generate Content</Button>
+                {!viewCourse ?
+                    <Button className={'relative rounded-xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_20px_60px_rgba(168,85,247,0.55)]'}
+                        onClick={GenerateCourseContent}
+                        disabled={loading}> {loading ? <Loader2Icon className='animate-spin' /> : <Settings />}  Generate Content</Button>
+                    : <Link href={'/course/' + course?.cid} className='w-full'>
+                        <Button className={'w-full relative rounded-xl p-6 text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_0_1px_rgba(255,255,255,0.1),0_20px_60px_rgba(168,85,247,0.55)]'}> <PlayCircle /> Continue Learning </Button>
+                    </Link>
+                }
             </div>
             <Image src={course?.bannerImageUrl} alt={'Banner Image'}
                 width={400}
