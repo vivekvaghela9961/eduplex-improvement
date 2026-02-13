@@ -11,19 +11,19 @@ export async function POST(req) {
 
     // if Course already enrolled
     const enrolledCourse = await db.select().from(enrollCourseTable)
-        .where(and(eq(enrollCourseTable.userEmail,user?.primaryEmailAddress.emailAddress),
-        eq(enrollCourseTable.cid,courseId)))
+        .where(and(eq(enrollCourseTable.userEmail, user?.primaryEmailAddress.emailAddress),
+            eq(enrollCourseTable.cid, courseId)))
 
-        if (enrolledCourse?.length == 0){
-            const result = await db.insert(enrollCourseTable)
+    if (enrolledCourse?.length == 0) {
+        const result = await db.insert(enrollCourseTable)
             .values({
                 cid: courseId,
                 userEmail: user.primaryEmailAddress?.emailAddress
             }).returning(enrollCourseTable)
 
         return NextResponse.json(result);
-        }
-    return NextResponse.json({'resp':'Already Enrolled'});
+    }
+    return NextResponse.json({ 'resp': 'Already Enrolled' });
 }
 
 
@@ -33,21 +33,35 @@ export async function GET(req) {
     const { searchParams } = new URL(req.url);
     const courseId = searchParams?.get('courseId');
 
-    if(courseId){
+    if (courseId) {
         const result = await db.select().from(coursesTable)
             .innerJoin(enrollCourseTable, eq(coursesTable.cid, enrollCourseTable.cid))
             .where(and(eq(enrollCourseTable.userEmail, user?.primaryEmailAddress.emailAddress),
-                eq(enrollCourseTable.cid,courseId)))
-            
+                eq(enrollCourseTable.cid, courseId)))
+
         return NextResponse.json(result[0])
 
     }
-    else{
+    else {
         const result = await db.select().from(coursesTable)
-        .innerJoin(enrollCourseTable, eq(coursesTable.cid, enrollCourseTable.cid))
-        .where(eq(enrollCourseTable.userEmail, user?.primaryEmailAddress.emailAddress))
-        .orderBy(desc(enrollCourseTable.id))
+            .innerJoin(enrollCourseTable, eq(coursesTable.cid, enrollCourseTable.cid))
+            .where(eq(enrollCourseTable.userEmail, user?.primaryEmailAddress.emailAddress))
+            .orderBy(desc(enrollCourseTable.id))
 
         return NextResponse.json(result)
     }
+}
+
+export async function PUT(req) {
+    const { completedChapter, courseId } = await req.json();
+    const user = await currentUser();
+
+    const result = await db.update(enrollCourseTable).set({
+        completedChapters: completedChapter
+    }).where(and(eq(enrollCourseTable.cid, courseId),
+        eq(enrollCourseTable.userEmail, user?.primaryEmailAddress?.emailAddress)))
+        .returning(enrollCourseTable)
+
+    return NextResponse.json(result);
+
 }
