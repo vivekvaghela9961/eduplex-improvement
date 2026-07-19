@@ -87,6 +87,9 @@ export async function POST(req) {
                     courseData: { chapterName: chapter?.chapterName, content: [] }
                 });
             }
+            
+            // Add a 4-second delay between generating each chapter to avoid hitting the Gemini Free Tier Rate Limits (429 Quota Exceeded)
+            await new Promise(resolve => setTimeout(resolve, 4000));
         }
 
         //save to Database
