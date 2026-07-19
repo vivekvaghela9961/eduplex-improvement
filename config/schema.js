@@ -1,4 +1,4 @@
-import { boolean, integer, json, pgTable, varchar } from "drizzle-orm/pg-core";
+import { boolean, integer, json, pgTable, varchar, text } from "drizzle-orm/pg-core";
 
 export const usersTable = pgTable("users", {
     id: integer().primaryKey().generatedAlwaysAsIdentity(),
@@ -18,7 +18,7 @@ export const coursesTable = pgTable("courses", {
     level: varchar().notNull(),
     category: varchar(),
     courseJson: json(),
-    bannerImageUrl: varchar().default(''),
+    bannerImageUrl: text().default(''),
     courseContent: json().default({}),
     userEmail: varchar('userEmail').references(() => usersTable.email).notNull()
 });

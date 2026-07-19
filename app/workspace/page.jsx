@@ -5,12 +5,12 @@ import EnrollCourseList from './_components/EnrollCourseList'
 
 function Workspace() {
     return (
-        <div>
+        <div className='max-w-7xl mx-auto'>
             <WelcomeBanner />
             <EnrollCourseList />
             <CourseList />
         </div>
     )
-} 
+}
 
 export default Workspace

@@ -19,11 +19,13 @@ function Course() {
         setCourseInfo(result.data);
     }
     return (
-        <div>
+        <div className="min-h-screen bg-[#05050a] flex flex-col">
             <AppHeader hideSidebar={true} />
-            <div className='flex gap-10'>
+            <div className='flex flex-col md:flex-row flex-1 overflow-hidden'>
                 <ChapterListSidebar courseInfo={courseInfo} />
-                <ChapterContent courseInfo={courseInfo} refreshData={() => GetEnrolledCourseById()} />
+                <div className="flex-1 overflow-y-auto">
+                    <ChapterContent courseInfo={courseInfo} refreshData={() => GetEnrolledCourseById()} />
+                </div>
             </div>
         </div>
     )

@@ -4,6 +4,7 @@ import { currentUser } from '@clerk/nextjs/server';
 import { GoogleGenAI } from '@google/genai';
 import axios from 'axios';
 import { NextResponse } from 'next/server';
+import { HfInference } from "@huggingface/inference";
 
 
 const PROMPT = `Genrate Learning Course depends on following details. In which Make sure to add Course Name, Description, Chapter Name, Image Prompt (Create a modern, flat-style 2D digital illustration representing user Topic. Include UI/UX elements such as mockup screens, text blocks, icons, buttons, and creative workspace tools. Add symbolic elements related to user Course, like sticky notes, design components, and visual aids. Use a vibrant color palette (blues, purples, oranges) with a clean, professional look. The illustration should feel creative, tech-savvy, and educational, ideal for visualizing concepts in user Course) for Course Banner in 3d format, Topic under each chapters, Duration for each chapters etc, in JSON format only
@@ -39,21 +40,44 @@ Schema:
 export async function POST(req) {
     const { courseId, ...formData } = await req.json();
 
-    const user = await currentUser()
+    const user = await currentUser();
 
+    let JSONResp;
+    try {
+        JSONResp = await GenerateCourseJson(formData);
+    } catch (error) {
+        console.error('Course JSON generation failed, using fallback.', {
+            message: error?.message,
+            status: error?.status || error?.response?.status,
+        });
+        JSONResp = BuildFallbackCourseJson(formData);
+    }
+
+    const ImagePrompt = JSONResp?.course?.bannerImagePrompt;
+
+    // generate Image for Course Banner
+    const bannerImageUrl = await GenerateImage(ImagePrompt);
+
+    // Save to Database
+    await db.insert(coursesTable).values({
+        ...formData,
+        courseJson: JSONResp,
+        userEmail: user?.primaryEmailAddress?.emailAddress,
+        cid: courseId,
+        bannerImageUrl: bannerImageUrl,
+    });
+
+    return NextResponse.json({ courseId: courseId });
+}
+
+const GenerateCourseJson = async (formData) => {
     const ai = new GoogleGenAI({
         apiKey: process.env['GEMINI_API_KEY'],
     });
-    const tools = [
-        {
-            googleSearch: {
-            }
-        },
-    ];
     const config = {
         responseMimeType: 'text/plain',
     };
-    const model = 'gemini-3-flash-preview';
+    const model = 'gemini-2.5-flash';
     const contents = [
         {
             role: 'user',
@@ -65,52 +89,92 @@ export async function POST(req) {
         },
     ];
 
-    const response = await ai.models.generateContent({
-        model,
-        config,
-        contents,
-    });
+    const maxAttempts = 3;
+    let lastError;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+            const response = await ai.models.generateContent({
+                model,
+                config,
+                contents,
+            });
 
-    console.log(response.candidates[0].content.parts[0].text);
+            const rawResp = response?.text || response?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawResp) {
+                throw new Error('Empty model response');
+            }
 
-    const RawResp = response?.candidates[0]?.content?.parts[0]?.text
-    const RawJson = RawResp.replace('```json', '').replace('```', '');
-    const JSONResp = JSON.parse(RawJson);
-    
-    const ImagePrompt = JSONResp.course?.bannerImagePrompt;
+            // Extract JSON robustly — handles markdown code fences
+            let rawJson = rawResp;
+            const jsonMatch = rawResp.match(/\{[\s\S]*\}/);
+            if (jsonMatch) {
+                rawJson = jsonMatch[0];
+            } else {
+                rawJson = rawResp.replace(/```json/g, '').replace(/```/g, '').trim();
+            }
+            const jsonResp = JSON.parse(rawJson);
+            return jsonResp;
+        } catch (error) {
+            lastError = error;
+            const status = error?.status || error?.response?.status;
+            const isRetryable = status === 503 || status === 429;
+            if (!isRetryable || attempt === maxAttempts) {
+                throw error;
+            }
 
-    // generate Image for Course Banner
-    const bannerImageUrl = await GenerateImage(ImagePrompt);
+            const delayMs = 600 * attempt * attempt;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+    }
 
-    // Save to Database
-    const result = await db.insert(coursesTable).values({
-        ...formData,
-        courseJson: JSONResp,
-        userEmail: user?.primaryEmailAddress?.emailAddress,
-        cid: courseId,
-        bannerImageUrl: bannerImageUrl
-    })
+    throw lastError || new Error('Unknown error');
+};
 
-    return NextResponse.json({ courseId: courseId });
-}
+const BuildFallbackCourseJson = (formData) => {
+    const name = formData?.name || 'Untitled Course';
+    const description = formData?.description || '';
+    const category = formData?.category || '';
+    const level = formData?.level || 'Beginner';
+    const includeVideo = Boolean(formData?.includeVideo);
+    const noOfChapters = Number(formData?.noOfChapters || 0);
 
+    const chapters = Array.from({ length: noOfChapters || 1 }).map((_, index) => ({
+        chapterName: `Chapter ${index + 1}`,
+        duration: '45 Minutes',
+        topics: ['Topic 1', 'Topic 2', 'Topic 3'],
+        imagePrompt:
+            'Create a modern, flat-style 2D digital illustration with UI/UX elements, icons, and workspace tools. Use a vibrant palette and a clean, professional look.',
+    }));
 
-const GenerateImage=async(imagePrompt)=>{
-    const BASE_URL='https://aigurulab.tech'; // change BASE URL
-const result = await axios.post(BASE_URL+'/api/generate-image',
-        {
-            width: 1024,
-            height: 1024,
-            input: imagePrompt,
-            model: 'flux',//'flux'
-            aspectRatio:"16:9"//Applicable to Flux model only
+    return {
+        course: {
+            name,
+            description,
+            category,
+            level,
+            includeVideo,
+            noOfChapters: noOfChapters || chapters.length,
+            bannerImagePrompt:
+                'Create a modern, flat-style 2D digital illustration representing the course topic with UI/UX elements, icons, and workspace tools. Use a vibrant palette and a clean, professional look.',
+            chapters,
         },
-        {
-            headers: {
-                'x-api-key': process?.env?.AI_GURU_LAB_API, // Your API Key
-                'Content-Type': 'application/json', // Content Type
-            },
-        })
-console.log(result.data.image) //Output Result: Base 64 Image
-return result.data.image;
+    };
+};
+
+
+const GenerateImage = async (imagePrompt) => {
+    try {
+        const hf = new HfInference(process.env.HF_TOKEN);
+        const blob = await hf.textToImage({
+            model: 'baidu/ERNIE-Image',
+            inputs: imagePrompt
+        });
+
+        const arrayBuffer = await blob.arrayBuffer();
+        const base64 = Buffer.from(arrayBuffer).toString('base64');
+        return `data:image/png;base64,${base64}`;
+    } catch (error) {
+        console.error("Image generation failed:", error);
+        return '/logo.png';
+    }
 }
