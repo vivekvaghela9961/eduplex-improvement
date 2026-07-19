@@ -166,7 +166,7 @@ const GenerateImage = async (imagePrompt) => {
     try {
         const hf = new HfInference(process.env.HF_TOKEN);
         const blob = await hf.textToImage({
-            model: 'baidu/ERNIE-Image',
+            model: 'black-forest-labs/FLUX.1-schnell',
             inputs: imagePrompt
         });
 

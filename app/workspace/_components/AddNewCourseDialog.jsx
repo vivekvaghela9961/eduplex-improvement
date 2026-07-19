@@ -1,23 +1,23 @@
 "use client"
 import React, { useState } from 'react'
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
 } from "@/components/ui/dialog"
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Switch } from '@/components/ui/switch'
 import { v4 as uuidv4 } from 'uuid';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
 } from "@/components/ui/select"
 import { Button } from '@/components/ui/button'
 import { Loader2Icon, Sparkles, Video, BookOpen, Layers, Tag, AlignLeft } from 'lucide-react'
@@ -158,7 +158,7 @@ function AddNewCourseDialog({ children }) {
                     </div>
 
                     {/* Include video toggle */}
-                    <div className='flex items-center justify-between rounded-xl
+                    {/* <div className='flex items-center justify-between rounded-xl
                         border border-border/60 bg-secondary/30 px-4 py-3'>
                         <div className='flex items-center gap-2'>
                             <Video className='h-4 w-4 text-primary' />
@@ -171,7 +171,7 @@ function AddNewCourseDialog({ children }) {
                             onCheckedChange={() => onHandleInputChange('includeVideo', !formData.includeVideo)}
                             className='data-[state=checked]:bg-primary'
                         />
-                    </div>
+                    </div> */}
 
                     {/* Generate button */}
                     <Button
