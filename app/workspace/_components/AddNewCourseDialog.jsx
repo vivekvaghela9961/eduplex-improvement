@@ -24,16 +24,19 @@ import { Loader2Icon, Sparkles, Video, BookOpen, Layers, Tag, AlignLeft } from '
 import axios from 'axios'
 import { useRouter } from 'next/navigation'
 
+const initialFormData = {
+    name: '',
+    description: '',
+    noOfChapters: 5,
+    includeVideo: false,
+    level: '',
+    category: ''
+};
+
 function AddNewCourseDialog({ children }) {
+    const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [formData, setFormData] = useState({
-        name: '',
-        description: '',
-        noOfChapters: 5,
-        includeVideo: false,
-        level: '',
-        category: ''
-    });
+    const [formData, setFormData] = useState(initialFormData);
 
     const router = useRouter();
 
@@ -50,6 +53,8 @@ function AddNewCourseDialog({ children }) {
                 courseId,
             });
             setLoading(false);
+            setOpen(false);
+            setFormData(initialFormData);
             router.push('/workspace/edit-course/' + result.data?.courseId);
         } catch (e) {
             setLoading(false);
@@ -57,7 +62,7 @@ function AddNewCourseDialog({ children }) {
     }
 
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
             <DialogContent className='sm:max-w-lg rounded-2xl border border-border/60
                 bg-card shadow-2xl p-0 overflow-hidden'>

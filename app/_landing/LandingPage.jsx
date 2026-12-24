@@ -41,6 +41,18 @@ const testimonials = [
   { name: "Sofia Rahman",  role: "Student",            text: "The progress tracking keeps me accountable. I've finished 8 courses I would've quit otherwise.", avatar: "SR" },
 ];
 
+const seeded = (seed) => {
+  const x = Math.sin(seed * 9301 + 49297) * 233280;
+  return x - Math.floor(x);
+};
+
+const STARS = Array.from({ length: 60 }, (_, i) => ({
+  left: `${(seeded(i * 5 + 1) * 100).toFixed(4)}%`,
+  top: `${(seeded(i * 5 + 2) * 100).toFixed(4)}%`,
+  opacity: Number((seeded(i * 5 + 3) * 0.7 + 0.1).toFixed(4)),
+  size: `${(seeded(i * 5 + 4) * 2 + 1).toFixed(4)}px`,
+}));
+
 /* ─── Sub-components ─────────────────────────────────────────── */
 function Navbar() {
   return (
@@ -168,14 +180,14 @@ export default function LandingPage() {
 
         {/* Star field */}
         <div ref={starsRef} className="pointer-events-none absolute inset-0">
-          {Array.from({ length: 60 }).map((_, i) => (
+          {STARS.map((star, i) => (
             <div key={i} className="star-dot absolute h-1 w-1 rounded-full bg-white"
               style={{
-                left:  `${Math.random() * 100}%`,
-                top:   `${Math.random() * 100}%`,
-                opacity: Math.random() * 0.7 + 0.1,
-                width:  `${Math.random() * 2 + 1}px`,
-                height: `${Math.random() * 2 + 1}px`,
+                left: star.left,
+                top: star.top,
+                opacity: star.opacity,
+                width: star.size,
+                height: star.size,
               }} />
           ))}
         </div>

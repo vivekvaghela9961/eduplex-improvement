@@ -21,9 +21,9 @@ function Course() {
     return (
         <div className="min-h-screen bg-[#05050a] flex flex-col">
             <AppHeader hideSidebar={true} />
-            <div className='flex flex-col md:flex-row flex-1 overflow-hidden'>
+            <div className='flex flex-col md:flex-row flex-1'>
                 <ChapterListSidebar courseInfo={courseInfo} />
-                <div className="flex-1 overflow-y-auto">
+                <div className="flex-1 min-w-0">
                     <ChapterContent courseInfo={courseInfo} refreshData={() => GetEnrolledCourseById()} />
                 </div>
             </div>
