@@ -1,7 +1,10 @@
+import CertificateModal from '@/components/CertificateModal';
 import { Button } from '@/components/ui/button';
 import { SelectedChapterIndexContext } from '@/context/SelectedChapterIndexContext';
+import { getCertificateId, getCourseCompletion } from '@/lib/certificate';
+import { useUser } from '@clerk/nextjs';
 import axios from 'axios';
-import { CheckCircle, CircleX, Loader2, Video, BookOpen } from 'lucide-react';
+import { Award, CheckCircle, CircleX, Loader2, Video, BookOpen } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import React, { useContext, useState } from 'react'
 import YouTube from 'react-youtube';
@@ -17,7 +20,19 @@ function ChapterContent({ courseInfo, refreshData }) {
     const videoData = courseContent?.[selectedChapterIndex]?.youtubeVideo;
     const topics = courseContent?.[selectedChapterIndex]?.courseData?.topics;
 
+    const { user } = useUser();
     const [loading,setLoading] = useState(false);
+    const [certificateOpen, setCertificateOpen] = useState(false);
+    const { isCompleted: isCourseDone } = getCourseCompletion(course, enrollCourse);
+    const learnerName =
+        user?.fullName ||
+        [user?.firstName, user?.lastName].filter(Boolean).join(' ') ||
+        user?.primaryEmailAddress?.emailAddress ||
+        'Eduplex Learner';
+    const certificateId = getCertificateId(
+        course?.cid,
+        user?.primaryEmailAddress?.emailAddress
+    );
     
     const markChapterCompleted = async () => {
         setLoading(true);
@@ -54,6 +69,33 @@ function ChapterContent({ courseInfo, refreshData }) {
 
     return (
         <div className='p-6 md:p-10 w-full text-white pb-24' >
+            {/* Completion Certificate Banner */}
+            {isCourseDone && (
+                <div className='mb-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-amber-500/35 bg-gradient-to-r from-amber-500/15 via-purple-500/15 to-pink-500/15 p-4 md:p-5 backdrop-blur-sm'>
+                    <div className='flex items-center gap-3'>
+                        <div className='flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 border border-amber-400/30 flex-shrink-0'>
+                            <Award className='h-5 w-5 text-amber-300' />
+                        </div>
+                        <div>
+                            <p className='text-sm font-bold text-white'>
+                                Congratulations! You completed this course.
+                            </p>
+                            <p className='text-xs text-white/65'>
+                                Your shareable PDF certificate is ready.
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        type='button'
+                        onClick={() => setCertificateOpen(true)}
+                        className='rounded-xl bg-amber-500/25 border border-amber-400/40 text-amber-100 hover:bg-amber-500/35 hover:text-white font-semibold flex-shrink-0'
+                    >
+                        <Award className='h-4 w-4 mr-2' />
+                        Download Certificate
+                    </Button>
+                </div>
+            )}
+
             {/* Header Section */}
             <div className='flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12 border-b border-white/10 pb-6'>
                 <h2 className='font-black text-3xl md:text-4xl text-white tracking-tight leading-tight max-w-2xl'>
@@ -146,6 +188,21 @@ function ChapterContent({ courseInfo, refreshData }) {
                 chapterIndex={selectedChapterIndex}
                 chapter={courseContent?.[selectedChapterIndex]}
             />
+
+            {isCourseDone && (
+                <CertificateModal
+                    open={certificateOpen}
+                    onOpenChange={setCertificateOpen}
+                    learnerName={learnerName}
+                    courseTitle={course?.courseJson?.course?.name || course?.name}
+                    courseCategory={course?.courseJson?.course?.category || course?.category}
+                    courseLevel={course?.courseJson?.course?.level || course?.level}
+                    completionDate={enrollCourse?.updatedAt}
+                    certificateId={certificateId}
+                    course={course}
+                    enrollCourse={enrollCourse}
+                />
+            )}
         </div>
     )
 }
