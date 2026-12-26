@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import React, { useContext, useState } from 'react'
 import YouTube from 'react-youtube';
 import { toast } from 'sonner';
+import ChapterQuiz from './ChapterQuiz';
 
 function ChapterContent({ courseInfo, refreshData }) {
     const { courseId } = useParams();
@@ -138,6 +139,13 @@ function ChapterContent({ courseInfo, refreshData }) {
                     ))}
                 </div>
             </div>
+
+            {/* Chapter Quiz Section */}
+            <ChapterQuiz
+                courseId={courseId}
+                chapterIndex={selectedChapterIndex}
+                chapter={courseContent?.[selectedChapterIndex]}
+            />
         </div>
     )
 }
