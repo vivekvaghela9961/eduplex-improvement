@@ -3,6 +3,7 @@ import AppHeader from '@/app/workspace/_components/AppHeader'
 import React, { useEffect, useState } from 'react'
 import ChapterListSidebar from '../_component/ChapterListSidebar'
 import ChapterContent from '../_component/ChapterContent'
+import CourseTutorDrawer from '../_component/CourseTutorDrawer'
 import axios from 'axios'
 import { useParams } from 'next/navigation'
 
@@ -27,6 +28,7 @@ function Course() {
                     <ChapterContent courseInfo={courseInfo} refreshData={() => GetEnrolledCourseById()} />
                 </div>
             </div>
+            <CourseTutorDrawer courseInfo={courseInfo} />
         </div>
     )
 }
