@@ -19,6 +19,7 @@
     "axios": "^1.13.5",
     "bufferutil": "^4.1.0",
     "class-variance-authority": "^0.7.1",
+    "cloudinary": "^2.12.1",
     "clsx": "^2.1.1",
     "dotenv": "^17.2.4",
     "drizzle-orm": "^0.45.1",

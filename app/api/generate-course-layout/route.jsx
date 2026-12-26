@@ -184,6 +184,7 @@
 import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
 import { requireAuthenticatedUser } from '@/lib/auth';
+import { uploadImageBuffer } from '@/lib/cloudinary';
 import { generateCourseLayoutSchema, parseJsonBody } from '@/lib/validation';
 import { GoogleGenAI } from '@google/genai';
 import axios from 'axios';
@@ -245,7 +246,7 @@ export async function POST(req) {
     const ImagePrompt = JSONResp?.course?.bannerImagePrompt;
 
     // generate Image for Course Banner
-    const bannerImageUrl = await GenerateImage(ImagePrompt);
+    const bannerImageUrl = await GenerateImage(ImagePrompt, courseId);
 
     // Save to Database
     await db.insert(coursesTable).values({
@@ -351,9 +352,10 @@ const BuildFallbackCourseJson = (formData) => {
 };
 
 /**
- * Generates an image using Pollinations.ai (Free, fast, no API key required)
+ * Generates a banner image using Pollinations.ai and uploads it to Cloudinary.
+ * Returns the HTTPS Cloudinary URL, or falls back to '/logo.png' on failure.
  */
-const GenerateImage = async (imagePrompt) => {
+const GenerateImage = async (imagePrompt, courseId) => {
     try {
         const encodedPrompt = encodeURIComponent(imagePrompt || 'educational learning concept illustration');
         const width = 1024;
@@ -363,12 +365,23 @@ const GenerateImage = async (imagePrompt) => {
         // Pollinations.ai endpoint using the flux model
         const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&model=flux&nologo=true&seed=${seed}`;
 
-        const response = await axios.get(url, { responseType: 'arraybuffer' });
+        const response = await axios.get(url, {
+            responseType: 'arraybuffer',
+            timeout: 30000,
+        });
 
-        const base64 = Buffer.from(response.data).toString('base64');
-        return `data:image/png;base64,${base64}`;
+        const contentType = response.headers['content-type'] || '';
+        if (!contentType.startsWith('image/')) {
+            throw new Error(`Unexpected image response content-type: ${contentType || 'unknown'}`);
+        }
+
+        const imageBuffer = Buffer.from(response.data);
+        return await uploadImageBuffer(imageBuffer, {
+            folder: 'eduplex/course-banners',
+            publicId: courseId,
+        });
     } catch (error) {
-        console.error("Image generation failed with Pollinations.ai:", error?.message || error);
+        console.error("Course banner generation/upload failed:", error?.message || error);
         return '/logo.png';
     }
 };

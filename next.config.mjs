@@ -4,6 +4,7 @@ const nextConfig = {
         // Allow external image domains
         remotePatterns: [
             { protocol: 'https', hostname: 'firebasestorage.googleapis.com' },
+            { protocol: 'https', hostname: 'res.cloudinary.com' },
             { protocol: 'https', hostname: '**.hf.space' },
             { protocol: 'https', hostname: '**.huggingface.co' },
         ],
