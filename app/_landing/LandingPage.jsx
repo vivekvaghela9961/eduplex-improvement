@@ -7,32 +7,35 @@ import Link from "next/link";
 import {
   Sparkles, BookOpen, Brain, Rocket, Compass, Play, ChevronDown,
   CheckCircle2, Zap, Users, Globe, Star, ArrowRight, GraduationCap,
-  Wand2, BarChart3, MessageSquare, Shield,
+  Wand2, BarChart3, MessageSquare, Shield, Bot, HelpCircle, Award,
 } from "lucide-react";
 
 gsap.registerPlugin(ScrollTrigger);
 
 /* ─── Data ───────────────────────────────────────────────────── */
 const features = [
-  { icon: Brain,       title: "AI Course Generator",     desc: "Describe any topic and AI builds a full structured course with chapters, content and quizzes in seconds." },
-  { icon: Play,        title: "Embedded Video Lessons",  desc: "Each chapter auto-embeds curated YouTube videos so learners get rich multimedia explanations." },
-  { icon: BarChart3,   title: "Progress Tracking",       desc: "Visual progress bars and completion stats keep learners motivated and on track every day." },
-  { icon: Compass,     title: "Explore Library",         desc: "Browse thousands of AI-generated courses across tech, design, business, science, and more." },
-  { icon: Wand2,       title: "Smart Summarizer",        desc: "Paste any document and get an AI summary with key takeaways and a built-in voice reader." },
-  { icon: Shield,      title: "Secure & Private",        desc: "Enterprise-grade auth powered by Clerk. Your data stays yours, always." },
+  { icon: Brain,       title: "AI Course Generator",     desc: "Describe any topic and Gemini 2.5 Flash builds a full course with Cloudinary banners, chunked generation, and one-click resume." },
+  { icon: Bot,         title: "Ask AI Chapter Tutor",    desc: "Chat with a context-aware tutor grounded in the exact chapter you're studying, with quick prompts and clean Markdown replies." },
+  { icon: HelpCircle,  title: "Auto-Generated Quizzes",  desc: "Test your understanding with cached 5-question multiple-choice quizzes, instant explanations, and saved score history." },
+  { icon: Wand2,       title: "PDF/DOCX & Flashcards",   desc: "Upload PDFs, Word docs, or notes to generate summaries, interactive 3D flip flashcards, and Web Speech voice audio." },
+  { icon: Award,       title: "Completion Certificates", desc: "Finish all chapters to unlock a printable landscape PDF certificate with Eduplex branding and a unique Certificate ID." },
+  { icon: BarChart3,   title: "Analytics Dashboard",     desc: "Track enrolled courses, completed chapters, overall progress, quiz averages, and jump back in with Continue Learning." },
+  { icon: Play,        title: "Embedded Video Lessons",  desc: "Pair structured HTML lessons with curated YouTube tutorials embedded right inside every chapter player." },
+  { icon: Compass,     title: "Explore & Share Previews",desc: "Search, filter by category and difficulty, and share SEO-ready public syllabus preview links before learners sign up." },
+  { icon: Shield,      title: "Secure & Reliable",       desc: "Protected by Clerk auth, Zod v4 validation, ownership checks, and Neon PostgreSQL with Drizzle ORM constraints." },
 ];
 
 const stats = [
   { value: "10K+", label: "Courses Created" },
   { value: "50K+", label: "Learners Enrolled" },
   { value: "98%",  label: "Satisfaction Rate" },
-  { value: "< 30s",label: "Course Generated" },
+  { value: "< 30s",label: "Course Blueprint" },
 ];
 
 const steps = [
-  { n: "01", title: "Describe Your Topic",   desc: "Type your course idea — any subject, any level — and configure chapters and difficulty." },
-  { n: "02", title: "AI Builds the Course",  desc: "Gemini AI generates a full course layout with structured chapters, rich content, and YouTube videos." },
-  { n: "03", title: "Learn & Track Progress",desc: "Enroll, study at your own pace, and watch your progress grow chapter by chapter." },
+  { n: "01", title: "Describe Your Topic",     desc: "Enter your subject, chapter count, difficulty, and category — or upload a PDF/DOCX into AI Tools." },
+  { n: "02", title: "AI Builds Every Chapter", desc: "Gemini 2.5 Flash generates your syllabus, Cloudinary banner, lessons, and videos with live progress and resume." },
+  { n: "03", title: "Study, Quiz & Certify",   desc: "Learn with the AI Tutor, pass chapter quizzes, track analytics, and download your completion certificate." },
 ];
 
 const testimonials = [
@@ -73,7 +76,7 @@ function Navbar() {
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <Link href="/workspace"
+        <Link href="/sign-in"
           className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/15
             px-4 py-1.5 text-sm font-medium text-white/80 hover:border-white/30 hover:text-white
             transition-all duration-200">
@@ -200,7 +203,16 @@ export default function LandingPage() {
           }} />
 
         <motion.div style={{ y: heroY, opacity: heroO }} className="relative z-10 max-w-4xl">
-
+          {/* v2 Pill */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-purple-500/30
+              bg-purple-500/10 px-4 py-1.5 text-xs font-semibold text-purple-200 backdrop-blur-sm">
+            <Sparkles className="h-3.5 w-3.5 text-pink-300" />
+            Eduplex v2 · Powered by Gemini 2.5 Flash
+          </motion.div>
 
           {/* Headline */}
           <motion.h1
@@ -219,9 +231,9 @@ export default function LandingPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.3 }}
-            className="mx-auto mt-6 max-w-xl text-lg text-white/55 leading-relaxed">
-            Eduplex uses AI to generate full, structured courses on any topic in seconds —
-            complete with chapters, video lessons, and progress tracking.
+            className="mx-auto mt-6 max-w-2xl text-lg text-white/55 leading-relaxed">
+            Generate structured courses with AI banners, videos, an interactive AI Chapter Tutor,
+            auto-graded quizzes, PDF/DOCX flashcards, and printable completion certificates.
           </motion.p>
 
           {/* CTAs */}
@@ -312,8 +324,8 @@ export default function LandingPage() {
               </span>
             </h2>
             <p className="mt-4 text-white/50 max-w-xl mx-auto">
-              Eduplex combines AI course generation, multimedia learning, progress tracking,
-              and smart summarization into one beautiful experience.
+              Eduplex v2 combines AI course creation, a grounded tutor, quizzes, PDF/DOCX flashcards,
+              learning analytics, certificates, and shareable syllabus previews.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -488,11 +500,11 @@ export default function LandingPage() {
               bg-clip-text text-transparent">Eduplex</span>
           </div>
           <p className="text-xs text-white/25">
-            © {new Date().getFullYear()} Eduplex. Built with AI · Powered by Gemini.
+            © {new Date().getFullYear()} Eduplex. Built with Next.js 15 · Powered by Gemini 2.5 Flash.
           </p>
           <div className="flex gap-5 text-xs text-white/30">
-            <a href="#" className="hover:text-white/60 transition-colors">Privacy</a>
-            <a href="#" className="hover:text-white/60 transition-colors">Terms</a>
+            <Link href="/workspace/explore" className="hover:text-white/60 transition-colors">Explore</Link>
+            <Link href="/sign-in" className="hover:text-white/60 transition-colors">Sign In</Link>
             <Link href="/workspace" className="hover:text-white/60 transition-colors">App</Link>
           </div>
         </div>
