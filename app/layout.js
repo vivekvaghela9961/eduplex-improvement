@@ -28,7 +28,10 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider
+      signInFallbackRedirectUrl="/workspace"
+      signUpFallbackRedirectUrl="/workspace"
+    >
       <html lang="en" suppressHydrationWarning>
         <body
           className={`${inter.variable} ${geistSans.variable} ${geistMono.variable} antialiased`}
