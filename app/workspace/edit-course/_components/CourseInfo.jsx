@@ -14,6 +14,7 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import CourseImage from '@/components/CourseImage';
+import ShareCourseButton from '@/components/ShareCourseButton';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -250,38 +251,47 @@ function CourseInfo({ course, viewCourse, refreshData, onBannerUpdated }) {
                     </div>
 
                     {/* CTA Button */}
-                    {!viewCourse && !isAllCompleted ? (
-                        <Button
-                            className='relative self-start rounded-xl px-7 py-6 text-sm font-bold text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(168,85,247,0.6)] disabled:opacity-60 disabled:scale-100'
-                            onClick={GenerateCourseContent}
-                            disabled={loading || totalChapters === 0}
-                        >
-                            {loading ? (
-                                <>
-                                    <Loader2Icon className='animate-spin h-4 w-4 mr-2' />
-                                    {currentChapterIndex !== null
-                                        ? `Generating Chapter ${currentChapterIndex + 1} of ${totalChapters}…`
-                                        : 'Preparing Generation…'}
-                                </>
-                            ) : hasPartialProgress || isFailed ? (
-                                <>
-                                    <RotateCcw className='h-4 w-4 mr-2' />
-                                    Resume Generation ({completedCount}/{totalChapters} done)
-                                </>
-                            ) : (
-                                <>
-                                    <Settings className='h-4 w-4 mr-2' />
-                                    Generate Content
-                                </>
-                            )}
-                        </Button>
-                    ) : (
-                        <Link href={'/course/' + course?.cid}>
-                            <Button className='relative rounded-xl px-7 py-6 text-sm font-bold text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(168,85,247,0.6)]'>
-                                <PlayCircle className='h-4 w-4 mr-2' /> Continue Learning
+                    <div className='flex flex-wrap items-center gap-3'>
+                        {!viewCourse && !isAllCompleted ? (
+                            <Button
+                                className='relative rounded-xl px-7 py-6 text-sm font-bold text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(168,85,247,0.6)] disabled:opacity-60 disabled:scale-100'
+                                onClick={GenerateCourseContent}
+                                disabled={loading || totalChapters === 0}
+                            >
+                                {loading ? (
+                                    <>
+                                        <Loader2Icon className='animate-spin h-4 w-4 mr-2' />
+                                        {currentChapterIndex !== null
+                                            ? `Generating Chapter ${currentChapterIndex + 1} of ${totalChapters}…`
+                                            : 'Preparing Generation…'}
+                                    </>
+                                ) : hasPartialProgress || isFailed ? (
+                                    <>
+                                        <RotateCcw className='h-4 w-4 mr-2' />
+                                        Resume Generation ({completedCount}/{totalChapters} done)
+                                    </>
+                                ) : (
+                                    <>
+                                        <Settings className='h-4 w-4 mr-2' />
+                                        Generate Content
+                                    </>
+                                )}
                             </Button>
-                        </Link>
-                    )}
+                        ) : (
+                            <Link href={'/course/' + course?.cid}>
+                                <Button className='relative rounded-xl px-7 py-6 text-sm font-bold text-white bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-500 transition-all duration-300 hover:scale-105 hover:shadow-[0_0_40px_-10px_rgba(168,85,247,0.6)]'>
+                                    <PlayCircle className='h-4 w-4 mr-2' /> Continue Learning
+                                </Button>
+                            </Link>
+                        )}
+
+                        {Array.isArray(course?.courseContent) && course.courseContent.length > 0 && (
+                            <ShareCourseButton
+                                courseId={course?.cid}
+                                className='rounded-xl px-5 py-6 text-sm font-semibold border-white/15 bg-white/5 text-white/85 hover:bg-white/10 hover:text-white'
+                            />
+                        )}
+                    </div>
                 </div>
 
                 {/* Banner Image */}

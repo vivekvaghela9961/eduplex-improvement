@@ -1,5 +1,6 @@
 "use client"
 import { Button } from '@/components/ui/button';
+import ShareCourseButton from '@/components/ShareCourseButton';
 import axios from 'axios';
 import { BookOpen, Cog, LoaderCircle, Rocket } from 'lucide-react';
 import CourseImage from '@/components/CourseImage';
@@ -63,20 +64,27 @@ function CourseCard({ course }) {
                     </div>
 
                     {course?.courseContent?.length ? (
-                        <Button
-                            size='sm'
-                            className='h-8 rounded-lg px-3 text-xs font-semibold text-white
-                                gradient-primary shadow-sm shadow-pink-500/20
-                                hover:shadow-pink-500/40 hover:scale-105 transition-all duration-200'
-                            onClick={onEnrollCourse}
-                            disabled={loading}
-                        >
-                            {loading
-                                ? <LoaderCircle className='h-3.5 w-3.5 animate-spin' />
-                                : <Rocket className='h-3.5 w-3.5' />
-                            }
-                            <span className='ml-1.5'>Enroll</span>
-                        </Button>
+                        <div className='flex items-center gap-1.5'>
+                            <ShareCourseButton
+                                courseId={course?.cid}
+                                iconOnly
+                                className='h-8 w-8 rounded-lg border-border/60 bg-secondary/40 text-muted-foreground hover:text-foreground hover:border-primary/40'
+                            />
+                            <Button
+                                size='sm'
+                                className='h-8 rounded-lg px-3 text-xs font-semibold text-white
+                                    gradient-primary shadow-sm shadow-pink-500/20
+                                    hover:shadow-pink-500/40 hover:scale-105 transition-all duration-200'
+                                onClick={onEnrollCourse}
+                                disabled={loading}
+                            >
+                                {loading
+                                    ? <LoaderCircle className='h-3.5 w-3.5 animate-spin' />
+                                    : <Rocket className='h-3.5 w-3.5' />
+                                }
+                                <span className='ml-1.5'>Enroll</span>
+                            </Button>
+                        </div>
                     ) : (
                         <Link href={'/workspace/edit-course/' + course?.cid}>
                             <Button
