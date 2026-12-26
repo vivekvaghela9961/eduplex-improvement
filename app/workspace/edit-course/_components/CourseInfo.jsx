@@ -17,7 +17,7 @@ function CourseInfo({ course, viewCourse }) {
         try {
             const result = await axios.post('/api/generate-course-content', {
                 courseJson: courseLayout,
-                cousreTitle: course?.name,
+                courseTitle: course?.name,
                 courseId: course?.cid
             });
             setLoading(false);

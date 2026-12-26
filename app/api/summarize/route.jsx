@@ -1,3 +1,5 @@
+import { requireAuthenticatedUser } from "@/lib/auth";
+import { parseJsonBody, summarizeSchema } from "@/lib/validation";
 import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 
@@ -10,11 +12,16 @@ User Preferences:
 
 export async function POST(req) {
     try {
-        const { text, preference, length, format } = await req.json();
+        const { errorResponse: authError } = await requireAuthenticatedUser();
+        if (authError) return authError;
 
-        if (!text || !text.trim()) {
-            return NextResponse.json({ error: "Text is required." }, { status: 400 });
-        }
+        const { data, errorResponse: validationError } = await parseJsonBody(
+            req,
+            summarizeSchema
+        );
+        if (validationError) return validationError;
+
+        const { text, preference, length: normalizedLength, format: normalizedFormat } = data;
 
         const ai = new GoogleGenAI({
             apiKey: process.env["GEMINI_API_KEY"],
@@ -24,8 +31,6 @@ export async function POST(req) {
             responseMimeType: "text/plain",
         };
         const model = "gemini-2.5-flash";
-        const normalizedLength = ["short", "medium", "long"].includes(length) ? length : "medium";
-        const normalizedFormat = ["mixed", "bullets", "paragraph"].includes(format) ? format : "mixed";
         const focusLine = preference?.trim()
             ? `Focus on: ${preference.trim()}`
             : "Focus on the most important ideas and actionable points.";

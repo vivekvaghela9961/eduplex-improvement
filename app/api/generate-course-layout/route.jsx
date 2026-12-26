@@ -183,7 +183,8 @@
 
 import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
-import { currentUser } from '@clerk/nextjs/server';
+import { requireAuthenticatedUser } from '@/lib/auth';
+import { generateCourseLayoutSchema, parseJsonBody } from '@/lib/validation';
 import { GoogleGenAI } from '@google/genai';
 import axios from 'axios';
 import { NextResponse } from 'next/server';
@@ -219,9 +220,16 @@ Schema:
 `
 
 export async function POST(req) {
-    const { courseId, ...formData } = await req.json();
+    const { email, errorResponse: authError } = await requireAuthenticatedUser();
+    if (authError) return authError;
 
-    const user = await currentUser();
+    const { data, errorResponse: validationError } = await parseJsonBody(
+        req,
+        generateCourseLayoutSchema
+    );
+    if (validationError) return validationError;
+
+    const { courseId, ...formData } = data;
 
     let JSONResp;
     try {
@@ -243,7 +251,7 @@ export async function POST(req) {
     await db.insert(coursesTable).values({
         ...formData,
         courseJson: JSONResp,
-        userEmail: user?.primaryEmailAddress?.emailAddress,
+        userEmail: email,
         cid: courseId,
         bannerImageUrl: bannerImageUrl,
     });

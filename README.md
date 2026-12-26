@@ -224,7 +224,7 @@ All API routes run through Clerk middleware.
 | `POST` | `/api/user` | `{ email, name }` | Creates a user record if one does not exist, otherwise returns the existing user. |
 | `GET` | `/api/courses` | `?courseId=<id>` or `?courseId=0` | No query: current user's courses. `courseId=0`: all published courses (non-empty `courseContent`). Specific `courseId`: single course lookup. |
 | `POST` | `/api/generate-course-layout` | `{ courseId, name, description, noOfChapters, includeVideo, level, category }` | Generates a course layout via Gemini 2.5 Flash, creates a banner via Pollinations.ai, and saves the course to PostgreSQL. |
-| `POST` | `/api/generate-course-content` | `{ courseJson, cousreTitle, courseId }` | Generates HTML lesson content per chapter (4s delay between chapters) + up to 4 YouTube videos per chapter, then updates `courses.courseContent`. |
+| `POST` | `/api/generate-course-content` | `{ courseJson, courseTitle, courseId }` | Generates HTML lesson content per chapter (4s delay between chapters) + up to 4 YouTube videos per chapter, then updates `courses.courseContent`. *(Temporarily accepts legacy `cousreTitle`.)* |
 | `POST` | `/api/enroll-course` | `{ courseId }` | Enrolls the current user in a course (idempotent). |
 | `GET` | `/api/enroll-course` | Optional `?courseId=<id>` | Returns the current user's enrolled course(s) joined with course details. |
 | `PUT` | `/api/enroll-course` | `{ courseId, completedChapter }` | Updates the user's `completedChapters` array for a course. |
@@ -328,7 +328,7 @@ eduplex-improvement/
 - [ ] Add a **Regenerate Banner** button on the course editor page
 - [ ] Add chapter-level quizzes and progress analytics dashboard
 - [ ] Support PDF/DOCX uploads in the AI Summarizer
-- [ ] Add server-side authorization checks on course mutations
+- [x] Add server-side authorization checks on course mutations
 
 ---
 

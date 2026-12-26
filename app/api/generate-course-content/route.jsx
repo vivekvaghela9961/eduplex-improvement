@@ -1,8 +1,10 @@
 import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
+import { requireAuthenticatedUser } from '@/lib/auth';
+import { generateCourseContentSchema, parseJsonBody } from '@/lib/validation';
 import { GoogleGenAI } from '@google/genai';
 import axios from 'axios';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
 const PROMPT = `Based on the following Chapter name and Topics, generate detailed content for each topic in HTML. The output must strictly be in valid JSON format following this schema:
@@ -19,7 +21,33 @@ User Input:
 `
 export async function POST(req) {
     try {
-        const { courseJson, cousreTitle, courseId } = await req.json();
+        const { email, errorResponse: authError } = await requireAuthenticatedUser();
+        if (authError) return authError;
+
+        const { data, errorResponse: validationError } = await parseJsonBody(
+            req,
+            generateCourseContentSchema
+        );
+        if (validationError) return validationError;
+
+        const { courseJson, courseTitle, cousreTitle, courseId } = data;
+        const resolvedCourseTitle = courseTitle ?? cousreTitle;
+
+        const existingCourses = await db
+            .select()
+            .from(coursesTable)
+            .where(eq(coursesTable.cid, courseId));
+
+        const existingCourse = existingCourses[0];
+        if (!existingCourse) {
+            return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+        }
+        if (existingCourse.userEmail !== email) {
+            return NextResponse.json(
+                { error: 'Forbidden: you do not own this course' },
+                { status: 403 }
+            );
+        }
 
         const ai = new GoogleGenAI({
             apiKey: process.env['GEMINI_API_KEY'],
@@ -72,8 +100,13 @@ export async function POST(req) {
                     JSONResp = { chapterName: chapter.chapterName, topics: [] };
                 }
 
-                // get Youtube videos
-                const youtubeData = await GetYoutubeVideos(chapter?.chapterName);
+                // get Youtube videos without discarding generated chapter content on failure
+                let youtubeData = [];
+                try {
+                    youtubeData = await GetYoutubeVideos(chapter?.chapterName);
+                } catch (ytError) {
+                    console.error(`YouTube lookup failed for chapter ${chapter?.chapterName}:`, ytError?.message || ytError);
+                }
                 
                 CourseContent.push({
                     youtubeVideo: youtubeData,
@@ -81,10 +114,10 @@ export async function POST(req) {
                 });
             } catch (chapterError) {
                 console.error(`Error generating content for chapter ${chapter?.chapterName}:`, chapterError);
-                // Push a fallback so the whole process doesn't crash
+                // Push a fallback matching expected chapter schema so the whole process doesn't crash
                 CourseContent.push({
                     youtubeVideo: [],
-                    courseData: { chapterName: chapter?.chapterName, content: [] }
+                    courseData: { chapterName: chapter?.chapterName, topics: [] }
                 });
             }
             
@@ -93,12 +126,12 @@ export async function POST(req) {
         }
 
         //save to Database
-        const dbResp = await db.update(coursesTable).set({
+        await db.update(coursesTable).set({
             courseContent: CourseContent
-        }).where(eq(coursesTable.cid, courseId));
+        }).where(and(eq(coursesTable.cid, courseId), eq(coursesTable.userEmail, email)));
 
         return NextResponse.json({
-            courseName: cousreTitle,
+            courseName: resolvedCourseTitle || existingCourse.name,
             CourseContent: CourseContent
         });
     } catch (error) {
