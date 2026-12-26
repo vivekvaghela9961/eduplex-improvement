@@ -8,6 +8,7 @@ import {
     Clock,
     Loader2Icon,
     PlayCircle,
+    RefreshCw,
     RotateCcw,
     Settings,
     TrendingUp,
@@ -41,7 +42,7 @@ function getCompletedSet(courseContent, totalChapters) {
     return completed;
 }
 
-function CourseInfo({ course, viewCourse, refreshData }) {
+function CourseInfo({ course, viewCourse, refreshData, onBannerUpdated }) {
     const courseLayout = course?.courseJson?.course;
     const chapters = useMemo(() => courseLayout?.chapters || [], [courseLayout]);
     const totalChapters = chapters.length;
@@ -50,6 +51,8 @@ function CourseInfo({ course, viewCourse, refreshData }) {
     const cancelledRef = useRef(false);
 
     const [loading, setLoading] = useState(false);
+    const [bannerLoading, setBannerLoading] = useState(false);
+    const [bannerUrl, setBannerUrl] = useState(course?.bannerImageUrl || '');
     const [completedIndices, setCompletedIndices] = useState(() =>
         getCompletedSet(course?.courseContent, totalChapters)
     );
@@ -67,13 +70,39 @@ function CourseInfo({ course, viewCourse, refreshData }) {
         };
     }, []);
 
-    // Sync local progress when course data loads or refreshes
+    // Sync local progress & banner when course data loads or refreshes
     useEffect(() => {
+        if (course) {
+            setBannerUrl(course?.bannerImageUrl || '');
+        }
         if (!loading && course) {
             setCompletedIndices(getCompletedSet(course?.courseContent, totalChapters));
             setGenerationStatus(course?.generationStatus || 'idle');
         }
     }, [course, totalChapters, loading]);
+
+    const handleRegenerateBanner = async () => {
+        if (!course?.cid || bannerLoading) return;
+        setBannerLoading(true);
+        try {
+            const response = await axios.post(`/api/courses/${course.cid}/regenerate-banner`);
+            const newUrl = response.data?.bannerImageUrl;
+            if (newUrl) {
+                setBannerUrl(newUrl);
+                if (typeof onBannerUpdated === 'function') {
+                    onBannerUpdated(newUrl);
+                }
+            }
+            toast.success('Banner regenerated successfully!');
+        } catch (err) {
+            const apiError =
+                err?.response?.data?.error ||
+                'Failed to regenerate banner. Please try again.';
+            toast.error(apiError);
+        } finally {
+            setBannerLoading(false);
+        }
+    };
 
     const completedCount = completedIndices.size;
     const percent = totalChapters > 0 ? Math.round((completedCount / totalChapters) * 100) : 0;
@@ -256,12 +285,35 @@ function CourseInfo({ course, viewCourse, refreshData }) {
                 </div>
 
                 {/* Banner Image */}
-                <div className='relative w-full md:w-72 lg:w-80 aspect-video rounded-2xl overflow-hidden border border-white/10 shadow-2xl flex-shrink-0'>
-                    <CourseImage
-                        src={course?.bannerImageUrl}
-                        alt={'Banner Image'}
-                    />
-                    <div className='absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent' />
+                <div className='relative w-full md:w-72 lg:w-80 flex-shrink-0 space-y-2.5'>
+                    <div className='relative w-full aspect-video rounded-2xl overflow-hidden border border-white/10 shadow-2xl'>
+                        <CourseImage
+                            src={bannerUrl}
+                            alt={'Banner Image'}
+                        />
+                        <div className='absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-transparent pointer-events-none' />
+                        {bannerLoading && (
+                            <div className='absolute inset-0 flex items-center justify-center bg-black/55 backdrop-blur-[2px]'>
+                                <Loader2Icon className='h-6 w-6 animate-spin text-purple-300' />
+                            </div>
+                        )}
+                    </div>
+                    {!viewCourse && (
+                        <Button
+                            type='button'
+                            size='sm'
+                            variant='outline'
+                            onClick={handleRegenerateBanner}
+                            disabled={bannerLoading}
+                            className='w-full rounded-xl border-white/15 bg-white/5 text-white/85 hover:bg-purple-500/20 hover:border-purple-400/40 hover:text-white transition-all duration-200'
+                        >
+                            {bannerLoading ? (
+                                <><Loader2Icon className='h-3.5 w-3.5 mr-2 animate-spin' /> Regenerating Banner…</>
+                            ) : (
+                                <><RefreshCw className='h-3.5 w-3.5 mr-2' /> Regenerate Banner</>
+                            )}
+                        </Button>
+                    )}
                 </div>
             </div>
 

@@ -184,10 +184,9 @@
 import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
 import { requireAuthenticatedUser } from '@/lib/auth';
-import { uploadImageBuffer } from '@/lib/cloudinary';
+import { generateAndUploadBanner } from '@/lib/banner';
 import { generateCourseLayoutSchema, parseJsonBody } from '@/lib/validation';
 import { GoogleGenAI } from '@google/genai';
-import axios from 'axios';
 import { NextResponse } from 'next/server';
 
 const PROMPT = `Genrate Learning Course depends on following details. In which Make sure to add Course Name, Description, Chapter Name, Image Prompt (Create a modern, flat-style 2D digital illustration representing user Topic. Include UI/UX elements such as mockup screens, text blocks, icons, buttons, and creative workspace tools. Add symbolic elements related to user Course, like sticky notes, design components, and visual aids. Use a vibrant color palette (blues, purples, oranges) with a clean, professional look. The illustration should feel creative, tech-savvy, and educational, ideal for visualizing concepts in user Course) for Course Banner in 3d format, Topic under each chapters, Duration for each chapters etc, in JSON format only
@@ -357,29 +356,7 @@ const BuildFallbackCourseJson = (formData) => {
  */
 const GenerateImage = async (imagePrompt, courseId) => {
     try {
-        const encodedPrompt = encodeURIComponent(imagePrompt || 'educational learning concept illustration');
-        const width = 1024;
-        const height = 576; // 16:9 aspect ratio, ideal for course banner
-        const seed = Math.floor(Math.random() * 999999);
-
-        // Pollinations.ai endpoint using the flux model
-        const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=${width}&height=${height}&model=flux&nologo=true&seed=${seed}`;
-
-        const response = await axios.get(url, {
-            responseType: 'arraybuffer',
-            timeout: 30000,
-        });
-
-        const contentType = response.headers['content-type'] || '';
-        if (!contentType.startsWith('image/')) {
-            throw new Error(`Unexpected image response content-type: ${contentType || 'unknown'}`);
-        }
-
-        const imageBuffer = Buffer.from(response.data);
-        return await uploadImageBuffer(imageBuffer, {
-            folder: 'eduplex/course-banners',
-            publicId: courseId,
-        });
+        return await generateAndUploadBanner(imagePrompt, courseId);
     } catch (error) {
         console.error("Course banner generation/upload failed:", error?.message || error);
         return '/logo.png';
