@@ -1,12 +1,18 @@
 import { db } from "@/config/db";
 import { coursesTable } from "@/config/schema";
 import { requireAuthenticatedUser } from "@/lib/auth";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 // Force dynamic rendering — never cache this route
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
+
+const ALLOWED_LEVELS = new Set(['beginner', 'intermediate', 'advanced']);
+
+function escapeLikePattern(value) {
+    return value.replace(/[\\%_]/g, '\\$&');
+}
 
 export async function GET(req) {
     const { email, errorResponse: authError } = await requireAuthenticatedUser();
@@ -19,11 +25,46 @@ export async function GET(req) {
         'Cache-Control': 'no-store, max-age=0',
     };
 
-    // courseId=0 means "all published courses" (Explore page)
+    // courseId=0 means "all published courses" (Explore page) with optional server-side filters
     if (courseId === '0') {
-        const result = await db.select().from(coursesTable)
-            .where(sql`${coursesTable.courseContent}::jsonb != '{}'::jsonb`)
+        const search = searchParams.get('search')?.trim() || '';
+        const category = searchParams.get('category')?.trim() || '';
+        const rawLevel = searchParams.get('level')?.trim().toLowerCase() || '';
+
+        if (rawLevel && rawLevel !== 'all' && !ALLOWED_LEVELS.has(rawLevel)) {
+            return NextResponse.json(
+                { error: 'Invalid level. Must be beginner, intermediate, or advanced.' },
+                { status: 400, headers }
+            );
+        }
+
+        const conditions = [sql`${coursesTable.courseContent}::jsonb != '{}'::jsonb`];
+
+        if (search) {
+            const pattern = `%${escapeLikePattern(search)}%`;
+            conditions.push(
+                or(
+                    ilike(coursesTable.name, pattern),
+                    ilike(coursesTable.description, pattern)
+                )
+            );
+        }
+
+        if (category && category.toLowerCase() !== 'all') {
+            const categoryPattern = `%${escapeLikePattern(category)}%`;
+            conditions.push(ilike(coursesTable.category, categoryPattern));
+        }
+
+        if (rawLevel && rawLevel !== 'all') {
+            conditions.push(ilike(coursesTable.level, rawLevel));
+        }
+
+        const result = await db
+            .select()
+            .from(coursesTable)
+            .where(and(...conditions))
             .orderBy(desc(coursesTable.id));
+
         return NextResponse.json(result, { headers });
     }
 
