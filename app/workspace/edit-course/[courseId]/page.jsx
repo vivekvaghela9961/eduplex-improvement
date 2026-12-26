@@ -32,7 +32,7 @@ function EditCourse({ viewCourse = false }) {
 
     return (
         <div className='p-6 md:p-10 max-w-5xl mx-auto pb-24 text-white'>
-            <CourseInfo course={course} viewCourse={viewCourse} />
+            <CourseInfo course={course} viewCourse={viewCourse} refreshData={GetCourseInfo} />
             <ChapterTopicList course={course} />
         </div>
     )

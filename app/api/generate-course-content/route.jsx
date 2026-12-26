@@ -1,166 +1,206 @@
 import { db } from '@/config/db';
 import { coursesTable } from '@/config/schema';
 import { requireAuthenticatedUser } from '@/lib/auth';
+import {
+    countCompletedChapters,
+    generateSingleChapter,
+    isChapterGenerated,
+    normalizeCourseContentArray,
+} from '@/lib/generateChapter';
 import { generateCourseContentSchema, parseJsonBody } from '@/lib/validation';
-import { GoogleGenAI } from '@google/genai';
-import axios from 'axios';
 import { and, eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 
-const PROMPT = `Based on the following Chapter name and Topics, generate detailed content for each topic in HTML. The output must strictly be in valid JSON format following this schema:
-{
-  "chapterName": "Name of the chapter",
-  "topics": [
-    {
-      "topic": "Name of the topic",
-      "content": "Detailed HTML content for this topic. Use proper HTML tags like <h3>, <p>, <ul>, <li>, <strong>, etc. to format the text beautifully."
-    }
-  ]
+export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
+
+function encodeSseEvent(event, payload) {
+    return `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
 }
-User Input:
-`
+
 export async function POST(req) {
-    try {
-        const { email, errorResponse: authError } = await requireAuthenticatedUser();
-        if (authError) return authError;
+    const { email, errorResponse: authError } = await requireAuthenticatedUser();
+    if (authError) return authError;
 
-        const { data, errorResponse: validationError } = await parseJsonBody(
-            req,
-            generateCourseContentSchema
+    const { data, errorResponse: validationError } = await parseJsonBody(
+        req,
+        generateCourseContentSchema
+    );
+    if (validationError) return validationError;
+
+    const { courseJson, courseTitle, cousreTitle, courseId } = data;
+    const resolvedCourseTitle = courseTitle ?? cousreTitle;
+
+    const existingCourses = await db
+        .select()
+        .from(coursesTable)
+        .where(eq(coursesTable.cid, courseId));
+
+    const existingCourse = existingCourses[0];
+    if (!existingCourse) {
+        return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+    }
+    if (existingCourse.userEmail !== email) {
+        return NextResponse.json(
+            { error: 'Forbidden: you do not own this course' },
+            { status: 403 }
         );
-        if (validationError) return validationError;
+    }
 
-        const { courseJson, courseTitle, cousreTitle, courseId } = data;
-        const resolvedCourseTitle = courseTitle ?? cousreTitle;
+    const chapters = courseJson.chapters;
+    const totalChapters = chapters.length;
+    const courseContent = normalizeCourseContentArray(
+        existingCourse.courseContent,
+        totalChapters
+    );
 
-        const existingCourses = await db
-            .select()
-            .from(coursesTable)
-            .where(eq(coursesTable.cid, courseId));
+    await db
+        .update(coursesTable)
+        .set({ generationStatus: 'generating' })
+        .where(and(eq(coursesTable.cid, courseId), eq(coursesTable.userEmail, email)));
 
-        const existingCourse = existingCourses[0];
-        if (!existingCourse) {
-            return NextResponse.json({ error: 'Course not found' }, { status: 404 });
-        }
-        if (existingCourse.userEmail !== email) {
-            return NextResponse.json(
-                { error: 'Forbidden: you do not own this course' },
-                { status: 403 }
-            );
-        }
+    const encoder = new TextEncoder();
 
-        const ai = new GoogleGenAI({
-            apiKey: process.env['GEMINI_API_KEY'],
-        });
+    const stream = new ReadableStream({
+        async start(controller) {
+            const send = (event, payload) => {
+                controller.enqueue(encoder.encode(encodeSseEvent(event, payload)));
+            };
 
-        const config = {
-            responseMimeType: 'text/plain',
-        };
-        // Using 2.5-flash which has higher rate limits and better reliability
-        const model = 'gemini-2.5-flash';
-        
-        const CourseContent = [];
-
-        // Execute sequentially to avoid triggering Gemini API rate limits (429 errors)
-        for (const chapter of courseJson?.chapters || []) {
             try {
-                const contents = [
-                    {
-                        role: 'user',
-                        parts: [
-                            {
-                                text: PROMPT + JSON.stringify(chapter),
-                            },
-                        ],
-                    },
-                ];
-
-                const response = await ai.models.generateContent({
-                    model,
-                    config,
-                    contents,
+                const alreadyCompleted = countCompletedChapters(courseContent, totalChapters);
+                send('start', {
+                    courseId,
+                    courseName: resolvedCourseTitle || existingCourse.name,
+                    totalChapters,
+                    alreadyCompleted,
                 });
-                
-                const rawResp = response.text || response.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-                
-                // Use regex to extract JSON object safely in case of extra text
-                let rawJson = rawResp;
-                const jsonMatch = rawResp.match(/\{[\s\S]*\}/);
-                if (jsonMatch) {
-                    rawJson = jsonMatch[0];
-                } else {
-                    rawJson = rawResp.replace(/```json/g, '').replace(/```/g, '').trim();
+
+                for (let index = 0; index < totalChapters; index += 1) {
+                    const chapter = chapters[index];
+
+                    if (isChapterGenerated(courseContent[index])) {
+                        const completedCount = countCompletedChapters(courseContent, totalChapters);
+                        send('chapter_skipped', {
+                            chapterIndex: index,
+                            chapterName: chapter?.chapterName,
+                            completedCount,
+                            totalChapters,
+                        });
+                        continue;
+                    }
+
+                    send('progress', {
+                        chapterIndex: index,
+                        chapterName: chapter?.chapterName,
+                        totalChapters,
+                        message: `Generating Chapter ${index + 1} of ${totalChapters}...`,
+                    });
+
+                    try {
+                        const chapterResult = await generateSingleChapter(chapter);
+                        courseContent[index] = chapterResult;
+
+                        const completedCount = countCompletedChapters(courseContent, totalChapters);
+                        const nextStatus =
+                            completedCount >= totalChapters ? 'completed' : 'generating';
+
+                        await db
+                            .update(coursesTable)
+                            .set({
+                                courseContent,
+                                generationStatus: nextStatus,
+                            })
+                            .where(
+                                and(
+                                    eq(coursesTable.cid, courseId),
+                                    eq(coursesTable.userEmail, email)
+                                )
+                            );
+
+                        send('chapter_complete', {
+                            chapterIndex: index,
+                            chapterName: chapter?.chapterName,
+                            completedCount,
+                            totalChapters,
+                            percent: Math.round((completedCount / totalChapters) * 100),
+                        });
+                    } catch (chapterError) {
+                        console.error(
+                            `SSE chapter ${index} failed for course ${courseId}:`,
+                            chapterError
+                        );
+
+                        await db
+                            .update(coursesTable)
+                            .set({ generationStatus: 'failed' })
+                            .where(
+                                and(
+                                    eq(coursesTable.cid, courseId),
+                                    eq(coursesTable.userEmail, email)
+                                )
+                            );
+
+                        send('error', {
+                            chapterIndex: index,
+                            chapterName: chapter?.chapterName,
+                            error: chapterError?.message || 'Chapter generation failed',
+                            completedCount: countCompletedChapters(courseContent, totalChapters),
+                            totalChapters,
+                            generationStatus: 'failed',
+                        });
+                        return;
+                    }
+
+                    // Rate-limit pacing between newly generated chapters
+                    if (index < totalChapters - 1) {
+                        await new Promise((resolve) => setTimeout(resolve, 4000));
+                    }
                 }
 
-                let JSONResp;
-                try {
-                    JSONResp = JSON.parse(rawJson);
-                } catch (e) {
-                    console.error("JSON Parsing failed for chapter:", chapter.chapterName, "Raw:", rawJson);
-                    JSONResp = { chapterName: chapter.chapterName, topics: [] };
-                }
+                const finalCompletedCount = countCompletedChapters(courseContent, totalChapters);
+                await db
+                    .update(coursesTable)
+                    .set({
+                        courseContent,
+                        generationStatus: 'completed',
+                    })
+                    .where(
+                        and(eq(coursesTable.cid, courseId), eq(coursesTable.userEmail, email))
+                    );
 
-                // get Youtube videos without discarding generated chapter content on failure
-                let youtubeData = [];
-                try {
-                    youtubeData = await GetYoutubeVideos(chapter?.chapterName);
-                } catch (ytError) {
-                    console.error(`YouTube lookup failed for chapter ${chapter?.chapterName}:`, ytError?.message || ytError);
-                }
-                
-                CourseContent.push({
-                    youtubeVideo: youtubeData,
-                    courseData: JSONResp
+                send('complete', {
+                    courseId,
+                    courseName: resolvedCourseTitle || existingCourse.name,
+                    completedCount: finalCompletedCount,
+                    totalChapters,
+                    generationStatus: 'completed',
                 });
-            } catch (chapterError) {
-                console.error(`Error generating content for chapter ${chapter?.chapterName}:`, chapterError);
-                // Push a fallback matching expected chapter schema so the whole process doesn't crash
-                CourseContent.push({
-                    youtubeVideo: [],
-                    courseData: { chapterName: chapter?.chapterName, topics: [] }
+            } catch (error) {
+                console.error('Critical SSE error in generate-course-content:', error);
+                await db
+                    .update(coursesTable)
+                    .set({ generationStatus: 'failed' })
+                    .where(
+                        and(eq(coursesTable.cid, courseId), eq(coursesTable.userEmail, email))
+                    );
+
+                send('error', {
+                    error: error?.message || 'Course generation failed',
+                    generationStatus: 'failed',
                 });
+            } finally {
+                controller.close();
             }
-            
-            // Add a 4-second delay between generating each chapter to avoid hitting the Gemini Free Tier Rate Limits (429 Quota Exceeded)
-            await new Promise(resolve => setTimeout(resolve, 4000));
-        }
+        },
+    });
 
-        //save to Database
-        await db.update(coursesTable).set({
-            courseContent: CourseContent
-        }).where(and(eq(coursesTable.cid, courseId), eq(coursesTable.userEmail, email)));
-
-        return NextResponse.json({
-            courseName: resolvedCourseTitle || existingCourse.name,
-            CourseContent: CourseContent
-        });
-    } catch (error) {
-        console.error("Critical error in generate-course-content:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-}
-
-const YOUTUBE_BASE_URL = 'https://www.googleapis.com/youtube/v3/search';
-const GetYoutubeVideos = async (topic) => {
-    const params = {
-        part: 'snippet',
-        q: topic,
-        type: 'video',
-        maxResults: 4,
-        key: process.env.YOUTUBE_API_KEY,
-    }
-
-    const resp = await axios.get(YOUTUBE_BASE_URL, { params });
-    const youtubeVideoListResp = resp.data.items;
-    const youtubeVideoList = [];
-    youtubeVideoListResp.forEach(item => {
-        const data = {
-            videoId: item.id?.videoId,
-            title: item?.snippet?.title,
-        }
-        youtubeVideoList.push(data);
-    })
-    console.log('youtubeVideoList', youtubeVideoList);
-    return youtubeVideoList;
-
+    return new Response(stream, {
+        headers: {
+            'Content-Type': 'text/event-stream; charset=utf-8',
+            'Cache-Control': 'no-cache, no-transform',
+            Connection: 'keep-alive',
+            'X-Accel-Buffering': 'no',
+        },
+    });
 }
